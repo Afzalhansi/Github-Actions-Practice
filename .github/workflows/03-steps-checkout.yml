@@ -18,7 +18,7 @@ jobs:
       - name: Look AFTER checkout
         run: |
           ls -la
-          echo "---- workflow files ----"
+          echo "--- workflow files ---"
           ls .github/workflows
 
       - name: Run a command in another folder
