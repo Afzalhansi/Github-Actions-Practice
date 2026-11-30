@@ -1,0 +1,42 @@
+name: 11 - Matrix Strategy
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/11-matrix.yml'
+
+jobs:
+  basic-matrix:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        java: ['11', '17']
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ matrix.java }}
+
+      - name: Show this combination
+        run: |
+          echo "OS=${{ matrix.os }} Java=${{ matrix.java }}"
+          java -version
+
+  filtered-matrix:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        browser: [chrome, firefox, edge]
+        exclude:
+          - os: ubuntu-latest
+            browser: edge
+    steps:
+      - name: Show this combination
+        run: |
+          echo "Testing ${{ matrix.browser }} on ${{ matrix.os }}"
