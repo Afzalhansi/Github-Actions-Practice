@@ -1,0 +1,54 @@
+name: 12 - Job Dependencies
+
+on:
+  workflow_dispatch:
+    inputs:
+      fail_test:
+        description: 'Make the unit-tests job fail'
+        type: boolean
+        default: false
+  push:
+    paths:
+      - '.github/workflows/12-dependencies.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build
+        run: echo "Building the app"
+
+  unit-tests:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Run unit tests
+        run: |
+          echo "Running unit tests"
+          if [ "${{ inputs.fail_test }}" = "true" ]; then exit 1; fi
+
+  api-tests:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Run API tests
+        run: echo "Running API tests"
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: [unit-tests, api-tests]
+    steps:
+      - name: Deploy
+        run: echo "Deploying"
+
+  # TODO: your task goes here
+  notify:
+    runs-on: ubuntu-latest
+    needs: [unit-tests, api-tests, deploy]
+    if: always()
+    steps:
+      - name: Print results
+        run: |
+          echo "unit-tests: ${{ needs.unit-tests.result }}"
+          echo "api-tests: ${{ needs.api-tests.result }}"
+          echo "deploy: ${{ needs.deploy.result }}"
