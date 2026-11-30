@@ -1,0 +1,44 @@
+name: 10 - Environments
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/10-environments.yml'
+
+jobs:
+  deploy-dev:
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - name: Deploy to dev
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          echo "Target: ${{ vars.DEPLOY_TARGET }}"
+          echo "Key length: ${#DEPLOY_KEY}"
+
+  deploy-staging:
+    runs-on: ubuntu-latest
+    needs: deploy-dev
+    environment: staging
+    steps:
+      - name: Deploy to staging
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          echo "Target: ${{ vars.DEPLOY_TARGET }}"
+          echo "Key length: ${#DEPLOY_KEY}"
+
+  # TODO: your task goes here
+  deploy-prod:
+     runs-on: ubuntu-latest
+     needs: deploy-staging
+     environment: prod
+     steps:
+      - name: Deploy to prod
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          echo "Target: ${{ vars.DEPLOY_TARGET }}"
+          echo "Key length: ${#DEPLOY_KEY}"
