@@ -11,6 +11,11 @@ A structured, hands-on learning repository for **GitHub Actions** and CI/CD pipe
 ![07](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/07-env-vars.yml/badge.svg)
 ![08](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/08-secrets-vars.yml/badge.svg)
 ![09](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/09-outputs.yml/badge.svg)
+![10](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/10-environments.yml/badge.svg)
+![11](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/11-matrix.yml/badge.svg)
+![12](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/12-dependencies.yml/badge.svg)
+![13](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/13-caching.yml/badge.svg)
+![14](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/14-artifacts.yml/badge.svg)
 
 ---
 
@@ -33,7 +38,7 @@ A structured, hands-on learning repository for **GitHub Actions** and CI/CD pipe
 This repository documents a progressive path through GitHub Actions, from the anatomy of a workflow to production-style pipelines. It is designed around three principles:
 
 - **One concept per workflow.** Each file isolates a single feature so its behaviour is easy to observe in the run logs.
-- **Verified by execution.** Every workflow is triggered in multiple ways (push, pull request, manual dispatch, tags) and the results are checked against expected behaviour.
+- **Verified by execution.** Every workflow is triggered in multiple ways (push, pull request, manual dispatch, tags) and the results are checked against expected behaviour, including deliberate failures.
 - **Applied to real use cases.** The later stages target practical pipelines: test automation (Selenium, Cucumber, TestNG), container builds, cloud deployment, and infrastructure as code.
 
 ---
@@ -52,9 +57,15 @@ This repository documents a progressive path through GitHub Actions, from the an
 │       ├── 06-conditionals.yml
 │       ├── 07-env-vars.yml
 │       ├── 08-secrets-vars.yml
-│       └── 09-outputs.yml
+│       ├── 09-outputs.yml
+│       ├── 10-environments.yml
+│       ├── 11-matrix.yml
+│       ├── 12-dependencies.yml
+│       ├── 13-caching.yml
+│       └── 14-artifacts.yml
 ├── src/                  # sample files used to test path filters
 ├── docs/                 # sample files used to test path filters
+├── pom.xml               # minimal Maven project used by the caching workflow
 └── README.md
 ```
 
@@ -73,10 +84,13 @@ This repository documents a progressive path through GitHub Actions, from the an
 | 07 | `07-env-vars.yml` | Environment variables | workflow, job, and step scope; precedence; `$GITHUB_ENV`; default variables; job isolation | push, manual |
 | 08 | `08-secrets-vars.yml` | Secrets and variables | `secrets` vs `vars` contexts; log masking; passing secrets through `env:`; `GITHUB_TOKEN` and `permissions`; GitHub CLI authentication | push, manual |
 | 09 | `09-outputs.yml` | Step and job outputs | step `id`, `$GITHUB_OUTPUT`, job `outputs:`, `needs` context; passing data between jobs | push, manual |
+| 10 | `10-environments.yml` | Environments and approval gates | `environment:`, per-environment secrets and variables, required reviewers, promotion chain dev, staging, prod | push, manual |
+| 11 | `11-matrix.yml` | Matrix strategy | `matrix`, `exclude`, `fail-fast`, `runs-on` from matrix values; multi-OS and multi-version jobs | push, manual |
+| 12 | `12-dependencies.yml` | Job dependencies | `needs`, fan-out and fan-in, skipped downstream jobs, `needs.<job>.result`, `if: always()` for notification jobs | push, manual |
+| 13 | `13-caching.yml` | Caching | `actions/cache`, `key`, `restore-keys`, `hashFiles()`, `cache-hit` output; exact hit vs prefix restore | push, manual |
+| 14 | `14-artifacts.yml` | Artifacts | `upload-artifact`, `download-artifact`, unique names with `run_number`, `retention-days`, uploading reports after a failure | push, manual |
 
 The scheduled run in workflow 02 uses `0 5 * * 1-5`, which is 05:00 UTC, or 09:00 in Dubai (UTC+4), Monday to Friday.
-
-Workflow 08 requires a repository secret named `MY_SECRET` and a repository variable named `APP_ENV` (Settings, Secrets and variables, Actions). Without them the values resolve to empty strings.
 
 ---
 
@@ -96,13 +110,13 @@ Workflow 08 requires a repository secret named `MY_SECRET` and a repository vari
 **Configuration and data**
 - [x] Secrets and variables, `GITHUB_TOKEN`
 - [x] Step and job outputs
-- [ ] Environments and approval gates
+- [x] Environments and approval gates
 
 **Scaling and performance**
-- [ ] Matrix strategy
-- [ ] Job dependencies (`needs`)
-- [ ] Caching
-- [ ] Artifacts
+- [x] Matrix strategy
+- [x] Job dependencies (`needs`)
+- [x] Caching
+- [x] Artifacts
 - [ ] Concurrency, timeouts, `continue-on-error`
 
 **Reuse and infrastructure**
@@ -141,16 +155,28 @@ git clone https://github.com/Afzalhansi/Github-Actions-Practice.git
 cd Github-Actions-Practice
 ```
 
-### Configure secrets and variables (required for workflow 08)
+### Configure secrets and variables (required for workflows 08 and 10)
 
 In the repository, open **Settings, Secrets and variables, Actions** and create:
 
-| Type | Name | Example value |
-|------|------|---------------|
-| Repository secret | `MY_SECRET` | any dummy value |
-| Repository variable | `APP_ENV` | `practice` |
+| Type | Name | Example value | Used by |
+|------|------|---------------|---------|
+| Repository secret | `MY_SECRET` | any dummy value | workflow 08 |
+| Repository variable | `APP_ENV` | `practice` | workflow 08 |
 
 Secrets and variables are separate stores. A value created in one is not visible through the other's context.
+
+### Configure environments (required for workflow 10)
+
+Open **Settings, Environments** and create `dev`, `staging`, and `prod`. In each one, add:
+
+| Environment | Variable `DEPLOY_TARGET` | Secret `DEPLOY_KEY` | Protection rule |
+|-------------|--------------------------|---------------------|-----------------|
+| `dev` | `dev-server` | any dummy value | none |
+| `staging` | `staging-server` | any dummy value | none |
+| `prod` | `prod-server` | any dummy value | required reviewer (save the rule) |
+
+A job that references an environment which does not exist causes GitHub to create it automatically **without any protection rules**, so create and configure them first.
 
 ### Run a workflow
 
@@ -167,10 +193,11 @@ Several workflows use a `paths` filter that includes their own file, so editing 
 
 - Workflow files are numbered by topic and named in kebab-case.
 - Each workflow has a descriptive `name:` that matches its number, so runs are easy to identify in the Actions tab.
-- Third-party actions are pinned to a major version (for example `actions/checkout@v4`).
+- Third-party actions are pinned to a major version (for example `actions/checkout@v4`) and reviewed when GitHub reports a deprecation warning in the run annotations.
 - Values that appear inside shell scripts, including secrets, are passed through `env:` instead of being interpolated directly with `${{ }}`.
 - Multi-word shell commands use `run: |` so that colons inside the command cannot break YAML parsing.
-- Commit messages are short, imperative, and describe the change (for example `Add outputs workflow`).
+- Version numbers in matrices and action inputs are quoted (`'17'`) so YAML does not turn them into numbers.
+- Commit messages are short, imperative, and describe the change (for example `Add caching workflow`).
 
 ---
 
@@ -183,27 +210,34 @@ Several workflows use a `paths` filter that includes their own file, so editing 
 - Cron expressions are evaluated in UTC.
 - String comparisons in `if:` conditions must match exactly. A single trailing space inside a quoted value silently prevents a match.
 - Expressions in `${{ }}` are resolved by GitHub before the shell executes the script. Shell variables (`$VAR`) are resolved at run time.
-- `failure()` and `always()` replace the default `success()` check, which is what makes cleanup and notification steps possible.
-- Variables are scoped per job. Data moves between jobs only through explicit outputs.
+- `failure()` and `always()` replace the default `success()` check, which is what makes cleanup, notification, and report-upload steps possible.
+- Variables are scoped per job. Data moves between jobs only through explicit outputs, and files move through artifacts.
 - Secrets and variables live in separate stores (`secrets.*` and `vars.*`). A missing value resolves to an empty string without an error, so a wrong location fails silently.
 - Log masking matches the exact secret string only. A transformed copy of a secret is not masked, so secrets should never be printed.
 - Step outputs require a step `id` and are written to `$GITHUB_OUTPUT`. A downstream job reads them through `needs.<job>.outputs.<name>` and must declare `needs`.
+- Environments select secrets and variables per job and can pause a job for human approval. Referencing a non-existent environment silently creates one with no rules.
+- A matrix creates one job per combination. `fail-fast` defaults to `true` and cancels the remaining combinations on the first failure, so test matrices usually set it to `false`.
+- When an upstream job fails, downstream jobs that need it are skipped, not failed. A job with `if: always()` still runs, and `needs.<job>.result` reports `success`, `failure`, `cancelled`, or `skipped`.
+- A cache hit on the exact key restores the cache and saves nothing new. A prefix match through `restore-keys` restores an older cache as a starting point, reports `cache-hit` as `false`, and saves a new cache under the new key.
+- Artifacts are the way to keep files a run produced. Uploading them with `if: always()` preserves reports from failed runs, and names must be unique within a run.
+- Actions are versioned software. Read deprecation warnings in the run annotations and move to the newer major version when one is published.
 - When a condition or value misbehaves, a debug step that prints the actual values is the fastest diagnostic.
 
 ---
 
 ## Tech Stack
 
-- GitHub Actions (YAML workflows, GitHub-hosted Ubuntu runners)
+- GitHub Actions (YAML workflows, GitHub-hosted Ubuntu and Windows runners)
 - GitHub CLI (`gh`) authenticated with the automatic `GITHUB_TOKEN`
 - Java 17 (Eclipse Temurin) via `actions/setup-java`
-- Planned: Maven, Selenium, Cucumber, TestNG, Docker, AWS, Terraform
+- Maven with TestNG (dependency caching demo)
+- Planned: Selenium, Cucumber, Docker, AWS, Terraform
 
 ---
 
 ## Author
 
 **Abdul Basit Hansi**
-QA Automation Engineer, building skills toward SDET and DevOps roles.
+QA Automation Engineer, building skills toward DevOps and SRE roles.
 
 [LinkedIn](https://linkedin.com/in/abdulhansi) · [GitHub](https://github.com/Afzalhansi)
