@@ -1,0 +1,50 @@
+name: 14 - Artifacts
+
+on:
+  workflow_dispatch:
+    inputs:
+      fail_tests:
+        description: 'Make the tests fail'
+        type: boolean
+        default: false
+  push:
+    paths:
+      - '.github/workflows/14-artifacts.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate a fake test report
+        run: |
+          mkdir -p reports
+          echo "<html><body><h1>Test Report</h1><p>Run ${{ github.run_number }}</p></body></html>" > reports/report.html
+          echo "tests=10 passed=10 failed=0" > reports/summary.txt
+
+      - name: Run tests
+        run: |
+          echo "Running tests"
+          if [ "${{ inputs.fail_tests }}" = "true" ]; then exit 1; fi
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report-${{ github.run_number }}
+          path: reports/
+          retention-days: 5
+
+  verify:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Download the report
+        uses: actions/download-artifact@v4
+        with:
+          name: test-report-${{ github.run_number }}
+          path: downloaded/
+
+      - name: Inspect the downloaded files
+        run: |
+          ls -R downloaded
+          cat downloaded/summary.txt
