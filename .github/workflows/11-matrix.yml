@@ -26,7 +26,7 @@ jobs:
           echo "OS=${{ matrix.os }} Java=${{ matrix.java }}"
           java -version
 
-  filtered-matrix:x
+  filtered-matrix:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
