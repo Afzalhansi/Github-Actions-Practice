@@ -1,0 +1,44 @@
+name: 15 - Concurrency, Timeouts, Continue on Error
+
+on:
+  workflow_dispatch:
+    inputs:
+      simulate_hang:
+        description: 'Run a job that hangs, to see the timeout'
+        type: boolean
+        default: false
+  push:
+    paths:
+      - '.github/workflows/15-concurrency.yml'
+
+concurrency:
+  group: practice-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Simulate a 30 second task
+        run: |
+          echo "Run ${{ github.run_number }} started"
+          sleep 30
+          echo "Run ${{ github.run_number }} finished"
+
+      - name: Optional check that fails
+        continue-on-error: true
+        run: |
+          echo "This check fails but is not critical"
+          exit 1
+
+      - name: Still runs afterwards
+        run: echo "The job carried on"
+
+  hang-demo:
+    if: inputs.simulate_hang
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Simulate a hang
+        run: sleep 300
