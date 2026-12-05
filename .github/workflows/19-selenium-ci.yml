@@ -1,0 +1,55 @@
+name: 19 - Selenium TestNG CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      fail_demo:
+        description: 'Force a failing test'
+        type: boolean
+        default: false
+  push:
+    paths:
+      - '.github/workflows/19-selenium-ci.yml'
+      - 'pom.xml'
+      - 'src/test/**'
+
+concurrency:
+  group: selenium-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox, edge]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Java with Maven cache
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: maven
+
+      - name: Run tests
+        run: |
+          mvn -B test -Dbrowser=${{ matrix.browser }} -Dfail.demo=${{ inputs.fail_demo || 'false' }}
+
+      - name: Write a test summary
+        if: always()
+        run: |
+          echo "### Test results (${{ matrix.browser }})" >> "$GITHUB_STEP_SUMMARY"
+          grep -h "Tests run" target/surefire-reports/*.txt >> "$GITHUB_STEP_SUMMARY" || echo "No report found" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ matrix.browser }}
+          path: target/surefire-reports/
+          if-no-files-found: error
