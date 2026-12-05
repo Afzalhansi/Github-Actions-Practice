@@ -1,0 +1,31 @@
+name: 16 - Caller
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/16-caller.yml'
+      - '.github/workflows/16-reusable-build.yml'
+
+jobs:
+  build-app-a:
+    uses: ./.github/workflows/16-reusable-build.yml
+    with:
+      app_name: shop-app
+    secrets:
+      deploy_key: ${{ secrets.MY_SECRET }}
+
+  build-app-b:
+    uses: ./.github/workflows/16-reusable-build.yml
+    with:
+      app_name: admin-app
+      java_version: '21'
+
+  report:
+    needs: [build-app-a, build-app-b]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show the returned build ids
+        run: |
+          echo "A: ${{ needs.build-app-a.outputs.build_id }}"
+          echo "B: ${{ needs.build-app-b.outputs.build_id }}"

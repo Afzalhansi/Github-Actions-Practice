@@ -1,0 +1,51 @@
+name: 16 - Reusable Build (called)
+
+on:
+  workflow_call:
+    inputs:
+      app_name:
+        description: 'Name of the app to build'
+        type: string
+        required: true
+      java_version:
+        description: 'Java version to install'
+        type: string
+        default: '17'
+    secrets:
+      deploy_key:
+        required: false
+    outputs:
+      build_id:
+        description: 'Build id produced by this workflow'
+        value: ${{ jobs.build.outputs.build_id }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      build_id: ${{ steps.meta.outputs.build_id }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: ${{ inputs.java_version }}
+
+      - name: Build
+        run: |
+          echo "Building ${{ inputs.app_name }} with Java ${{ inputs.java_version }}"
+          java -version
+
+      - name: Check the secret
+        env:
+          DEPLOY_KEY: ${{ secrets.deploy_key }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then echo "No key passed"; else echo "Key length is ${#DEPLOY_KEY}"; fi
+
+      - name: Create the build id
+        id: meta
+        run: |
+          echo "build_id=${{ inputs.app_name }}-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
