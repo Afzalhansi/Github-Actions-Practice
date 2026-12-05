@@ -1,6 +1,6 @@
 # GitHub Actions Practice
 
-A structured, hands-on learning repository for **GitHub Actions** and CI/CD pipeline design. Each topic is implemented as an isolated, runnable workflow, tested against real trigger scenarios, and documented below.
+A structured, hands-on learning repository for **GitHub Actions** and CI/CD pipeline design. Each topic is implemented as an isolated, runnable workflow, tested against real trigger scenarios, and documented below. A quick syntax reference is available in [CHEATSHEET.md](CHEATSHEET.md).
 
 ![01](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/01-hello-world.yml/badge.svg)
 ![02](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/02-triggers.yml/badge.svg)
@@ -16,6 +16,9 @@ A structured, hands-on learning repository for **GitHub Actions** and CI/CD pipe
 ![12](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/12-dependencies.yml/badge.svg)
 ![13](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/13-caching.yml/badge.svg)
 ![14](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/14-artifacts.yml/badge.svg)
+![15](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/15-concurrency.yml/badge.svg)
+![16](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/16-caller.yml/badge.svg)
+![17](https://github.com/Afzalhansi/Github-Actions-Practice/actions/workflows/17-composite.yml/badge.svg)
 
 ---
 
@@ -38,7 +41,7 @@ A structured, hands-on learning repository for **GitHub Actions** and CI/CD pipe
 This repository documents a progressive path through GitHub Actions, from the anatomy of a workflow to production-style pipelines. It is designed around three principles:
 
 - **One concept per workflow.** Each file isolates a single feature so its behaviour is easy to observe in the run logs.
-- **Verified by execution.** Every workflow is triggered in multiple ways (push, pull request, manual dispatch, tags) and the results are checked against expected behaviour, including deliberate failures.
+- **Verified by execution.** Every workflow is triggered in multiple ways (push, pull request, manual dispatch, tags) and the results are checked against expected behaviour, including deliberate failures, cancellations, and timeouts.
 - **Applied to real use cases.** The later stages target practical pipelines: test automation (Selenium, Cucumber, TestNG), container builds, cloud deployment, and infrastructure as code.
 
 ---
@@ -48,6 +51,9 @@ This repository documents a progressive path through GitHub Actions, from the an
 ```
 .
 ├── .github/
+│   ├── actions/
+│   │   └── setup-and-report/
+│   │       └── action.yml            # local composite action (workflow 17)
 │   └── workflows/
 │       ├── 01-hello-world.yml
 │       ├── 02-triggers.yml
@@ -62,10 +68,15 @@ This repository documents a progressive path through GitHub Actions, from the an
 │       ├── 11-matrix.yml
 │       ├── 12-dependencies.yml
 │       ├── 13-caching.yml
-│       └── 14-artifacts.yml
+│       ├── 14-artifacts.yml
+│       ├── 15-concurrency.yml
+│       ├── 16-reusable-build.yml     # called workflow
+│       ├── 16-caller.yml             # calls the reusable workflow
+│       └── 17-composite.yml
 ├── src/                  # sample files used to test path filters
 ├── docs/                 # sample files used to test path filters
 ├── pom.xml               # minimal Maven project used by the caching workflow
+├── CHEATSHEET.md         # quick syntax reference and interview answers
 └── README.md
 ```
 
@@ -89,6 +100,9 @@ This repository documents a progressive path through GitHub Actions, from the an
 | 12 | `12-dependencies.yml` | Job dependencies | `needs`, fan-out and fan-in, skipped downstream jobs, `needs.<job>.result`, `if: always()` for notification jobs | push, manual |
 | 13 | `13-caching.yml` | Caching | `actions/cache`, `key`, `restore-keys`, `hashFiles()`, `cache-hit` output; exact hit vs prefix restore | push, manual |
 | 14 | `14-artifacts.yml` | Artifacts | `upload-artifact`, `download-artifact`, unique names with `run_number`, `retention-days`, uploading reports after a failure | push, manual |
+| 15 | `15-concurrency.yml` | Concurrency, timeouts, `continue-on-error` | `concurrency.group`, `cancel-in-progress`, `timeout-minutes`, `continue-on-error`; cancelled vs failed | push, manual |
+| 16 | `16-reusable-build.yml`, `16-caller.yml` | Reusable workflows | `workflow_call`, typed `inputs`, explicit `secrets`, workflow `outputs`; calling one workflow twice with different inputs | push, manual |
+| 17 | `17-composite.yml`, `.github/actions/setup-and-report/action.yml` | Composite actions | `runs: using: composite`, action `inputs` and `outputs`, mandatory `shell:`, local action path | push, manual |
 
 The scheduled run in workflow 02 uses `0 5 * * 1-5`, which is 05:00 UTC, or 09:00 in Dubai (UTC+4), Monday to Friday.
 
@@ -117,11 +131,11 @@ The scheduled run in workflow 02 uses `0 5 * * 1-5`, which is 05:00 UTC, or 09:0
 - [x] Job dependencies (`needs`)
 - [x] Caching
 - [x] Artifacts
-- [ ] Concurrency, timeouts, `continue-on-error`
+- [x] Concurrency, timeouts, `continue-on-error`
 
 **Reuse and infrastructure**
-- [ ] Reusable workflows
-- [ ] Composite actions
+- [x] Reusable workflows
+- [x] Composite actions
 - [ ] Service containers and container jobs
 - [ ] Self-hosted runners
 
@@ -155,13 +169,13 @@ git clone https://github.com/Afzalhansi/Github-Actions-Practice.git
 cd Github-Actions-Practice
 ```
 
-### Configure secrets and variables (required for workflows 08 and 10)
+### Configure secrets and variables (required for workflows 08 and 16)
 
 In the repository, open **Settings, Secrets and variables, Actions** and create:
 
 | Type | Name | Example value | Used by |
 |------|------|---------------|---------|
-| Repository secret | `MY_SECRET` | any dummy value | workflow 08 |
+| Repository secret | `MY_SECRET` | any dummy value | workflows 08 and 16 |
 | Repository variable | `APP_ENV` | `practice` | workflow 08 |
 
 Secrets and variables are separate stores. A value created in one is not visible through the other's context.
@@ -185,7 +199,7 @@ A job that references an environment which does not exist causes GitHub to creat
 3. Choose **Run workflow** for workflows that support manual dispatch, or push a change that matches the workflow's filters.
 4. Open the run and inspect the logs for each step.
 
-Several workflows use a `paths` filter that includes their own file, so editing a workflow and pushing is enough to trigger it.
+Several workflows use a `paths` filter that includes their own file, so editing a workflow and pushing is enough to trigger it. The called workflow `16-reusable-build.yml` has no runs of its own, because its runs appear under the caller `16-caller.yml`.
 
 ---
 
@@ -197,6 +211,7 @@ Several workflows use a `paths` filter that includes their own file, so editing 
 - Values that appear inside shell scripts, including secrets, are passed through `env:` instead of being interpolated directly with `${{ }}`.
 - Multi-word shell commands use `run: |` so that colons inside the command cannot break YAML parsing.
 - Version numbers in matrices and action inputs are quoted (`'17'`) so YAML does not turn them into numbers.
+- Local composite actions live in `.github/actions/<name>/action.yml`, and every `run:` step inside them declares `shell:`.
 - Commit messages are short, imperative, and describe the change (for example `Add caching workflow`).
 
 ---
@@ -220,6 +235,11 @@ Several workflows use a `paths` filter that includes their own file, so editing 
 - When an upstream job fails, downstream jobs that need it are skipped, not failed. A job with `if: always()` still runs, and `needs.<job>.result` reports `success`, `failure`, `cancelled`, or `skipped`.
 - A cache hit on the exact key restores the cache and saves nothing new. A prefix match through `restore-keys` restores an older cache as a starting point, reports `cache-hit` as `false`, and saves a new cache under the new key.
 - Artifacts are the way to keep files a run produced. Uploading them with `if: always()` preserves reports from failed runs, and names must be unique within a run.
+- `continue-on-error: true` shows the step as green and records the failure only as an annotation, so it should be used only for checks that truly do not matter.
+- A job killed by `timeout-minutes` is reported as **cancelled**, not failed. The default limit is 360 minutes, so a hung job can block a pipeline for hours without a timeout.
+- Use `cancel-in-progress: true` for tests and builds where only the latest commit matters, and avoid it for deployments, where cancelling halfway can leave things in a broken state.
+- A reusable workflow is a whole workflow called like a function, with its own runners. Secrets are not passed automatically, and a caller job has `uses` but no `steps` or `runs-on`.
+- A composite action bundles steps and runs on the caller's runner. It appears as one step in the UI, and every `run:` step inside it needs an explicit `shell:`.
 - Actions are versioned software. Read deprecation warnings in the run annotations and move to the newer major version when one is published.
 - When a condition or value misbehaves, a debug step that prints the actual values is the fastest diagnostic.
 
@@ -229,7 +249,7 @@ Several workflows use a `paths` filter that includes their own file, so editing 
 
 - GitHub Actions (YAML workflows, GitHub-hosted Ubuntu and Windows runners)
 - GitHub CLI (`gh`) authenticated with the automatic `GITHUB_TOKEN`
-- Java 17 (Eclipse Temurin) via `actions/setup-java`
+- Java 17 and 21 (Eclipse Temurin) via `actions/setup-java`
 - Maven with TestNG (dependency caching demo)
 - Planned: Selenium, Cucumber, Docker, AWS, Terraform
 
@@ -238,6 +258,6 @@ Several workflows use a `paths` filter that includes their own file, so editing 
 ## Author
 
 **Abdul Basit Hansi**
-QA Automation Engineer, building skills toward DevOps and SRE roles.
+QA Automation Engineer, building skills toward Cloud and DevOps roles.
 
 [LinkedIn](https://linkedin.com/in/abdulhansi) · [GitHub](https://github.com/Afzalhansi)
