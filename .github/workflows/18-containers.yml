@@ -1,0 +1,57 @@
+name: 18 - Service and Container Jobs
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/18-containers.yml'
+
+jobs:
+  service-demo:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: testdb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Create, fill and read a table
+        env:
+          PGPASSWORD: password
+        run: |
+          psql -h localhost -p 5432 -U postgres -d testdb -c "CREATE TABLE users (id serial PRIMARY KEY, name text);"
+          psql -h localhost -p 5432 -U postgres -d testdb -c "INSERT INTO users (name) VALUES ('alice'), ('bob');"
+          psql -h localhost -p 5432 -U postgres -d testdb -c "SELECT * FROM users;"
+
+  container-demo:
+    runs-on: ubuntu-latest
+    container:
+      image: eclipse-temurin:17-jdk
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: password
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Where am I running?
+        run: |
+          head -2 /etc/os-release
+          java -version
+
+      - name: Reach the service by its name
+        shell: bash
+        run: |
+          timeout 5 bash -c 'cat < /dev/null > /dev/tcp/postgres/5432' && echo "postgres is reachable on port 5432"
