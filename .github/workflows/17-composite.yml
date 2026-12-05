@@ -1,0 +1,26 @@
+name: 17 - Composite Action
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/17-composite.yml'
+      - '.github/actions/setup-and-report/action.yml'
+
+jobs:
+  use-composite:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run my composite action
+        id: report
+        uses: ./.github/actions/setup-and-report
+        with:
+          app-name: shop-app
+          java-version: '21'
+
+      - name: Show the output
+        run: |
+          echo "Summary is: ${{ steps.report.outputs.summary }}"

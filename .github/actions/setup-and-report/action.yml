@@ -1,0 +1,37 @@
+name: 'Setup Java and Report'
+description: 'Installs Java and prints build info'
+
+inputs:
+  app-name:
+    description: 'Name of the app'
+    required: true
+  java-version:
+    description: 'Java version to install'
+    required: false
+    default: '17'
+
+outputs:
+  summary:
+    description: 'One-line summary'
+    value: ${{ steps.summary.outputs.text }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Java
+      uses: actions/setup-java@v5
+      with:
+        distribution: 'temurin'
+        java-version: ${{ inputs.java-version }}
+
+    - name: Print build info
+      shell: bash
+      run: |
+        echo "App: ${{ inputs.app-name }}"
+        java -version
+
+    - name: Create the summary
+      id: summary
+      shell: bash
+      run: |
+        echo "text=${{ inputs.app-name }} built with Java ${{ inputs.java-version }}" >> "$GITHUB_OUTPUT"
